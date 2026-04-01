@@ -1,0 +1,10 @@
+/spank
+dist/
+*.log
+.crush
+spank.test
+result
+.vscode/
+SpankApp/build/
+.DS_Store
+.agents/
