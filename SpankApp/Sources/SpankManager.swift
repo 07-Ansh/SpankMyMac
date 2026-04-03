@@ -5,7 +5,7 @@ import AppKit
 
 enum SoundMode: String, CaseIterable, Identifiable {
     case pain   = "Pain"
-    case sexy   = "Sexy"
+    case spicy  = "Spicy"
     case halo   = "Halo"
     case custom = "Custom"
     var id: String { rawValue }
@@ -13,7 +13,7 @@ enum SoundMode: String, CaseIterable, Identifiable {
     var icon: String {
         switch self {
         case .pain:   return "bolt.fill"
-        case .sexy:   return "flame.fill"
+        case .spicy:  return "flame.fill"
         case .halo:   return "shield.fill"
         case .custom: return "folder.fill"
         }
@@ -22,7 +22,7 @@ enum SoundMode: String, CaseIterable, Identifiable {
     var flag: String? {
         switch self {
         case .pain:   return nil
-        case .sexy:   return "--sexy"
+        case .spicy:  return "--spicy"
         case .halo:   return "--halo"
         case .custom: return "--custom"  // needs path appended separately
         }
@@ -57,6 +57,7 @@ final class SpankManager: ObservableObject {
     @Published var speedRatio: Double = 1.0
     @Published var fastMode: Bool = false
     @Published var volumeScaling: Bool = false
+    @Published var comboOnly: Bool = false
     @Published var customSoundPath: String = ""
 
     // Internal
@@ -197,6 +198,7 @@ rm -f \(tmpScript)
         } else if let flag = mode.flag, mode != .custom {
             args.append(flag)
         }
+        if mode == .pain && comboOnly { args.append("--combo") }
         if fastMode { args.append("--fast") }
         if volumeScaling { args.append("--volume-scaling") }
         args += ["--min-amplitude", String(format: "%.4f", sensitivity)]

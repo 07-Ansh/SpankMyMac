@@ -37,8 +37,8 @@ var version = "dev"
 //go:embed audio/pain/*.mp3
 var painAudio embed.FS
 
-//go:embed audio/sexy/*.mp3
-var sexyAudio embed.FS
+//go:embed audio/spicy/*.mp3
+var spicyAudio embed.FS
 
 //go:embed audio/halo/*.mp3
 var haloAudio embed.FS
@@ -47,9 +47,12 @@ var haloAudio embed.FS
 var lizardAudio embed.FS
 
 var (
-	sexyMode     bool
+	spicyMode    bool
 	haloMode     bool
 	lizardMode   bool
+	ouchMode     bool
+	waydMode     bool
+	comboMode    bool
 	customPath   string
 	customFiles  []string
 	fastMode     bool
@@ -74,6 +77,7 @@ type playMode int
 const (
 	modeRandom playMode = iota
 	modeEscalation
+	modeCombo
 )
 
 const (
@@ -99,6 +103,9 @@ const (
 
 	// sensorStartupDelay gives the sensor time to start producing data.
 	sensorStartupDelay = 100 * time.Millisecond
+
+	// speakerSampleRate is the fixed rate we initialize the audio output at.
+	speakerSampleRate = beep.SampleRate(44100)
 )
 
 type runtimeTuning struct {
@@ -177,6 +184,7 @@ type slapTracker struct {
 	halfLife float64 // seconds
 	scale    float64 // controls the escalation curve shape
 	pack     *soundPack
+	comboCounter int
 }
 
 func newSlapTracker(pack *soundPack, cooldown time.Duration) *slapTracker {
@@ -213,6 +221,16 @@ func (st *slapTracker) getFile(score float64) string {
 		return st.pack.files[rand.Intn(len(st.pack.files))]
 	}
 
+	if st.pack.mode == modeCombo {
+		st.mu.Lock()
+		defer st.mu.Unlock()
+		st.comboCounter++
+		if st.comboCounter%3 == 0 {
+			return st.pack.files[1] // what-are-you-doing.mp3
+		}
+		return st.pack.files[0] // ouchh.mp3
+	}
+
 	// Escalation: 1-exp(-x) curve maps score to file index.
 	// At sustained max slap rate, score reaches ssMax which maps
 	// to the final file.
@@ -230,12 +248,12 @@ and plays audio responses when a slap or hit is detected.
 
 Requires sudo (for IOKit HID access to the accelerometer).
 
-Use --sexy for a different experience. In sexy mode, the more you slap
+Use --spicy for a different experience. In spicy mode, the more you slap
 within a minute, the more intense the sounds become.
 
 Use --halo to play random audio clips from Halo soundtracks on each slap.
 
-Use --lizard for lizard mode. Like sexy mode, the more you slap
+Use --lizard for lizard mode. Like spicy mode, the more you slap
 within a minute, the more intense the sounds become.`,
 		Version: version,
 		RunE: func(cmd *cobra.Command, args []string) error {
@@ -255,9 +273,12 @@ within a minute, the more intense the sounds become.`,
 		SilenceUsage: true,
 	}
 
-	cmd.Flags().BoolVarP(&sexyMode, "sexy", "s", false, "Enable sexy mode")
+	cmd.Flags().BoolVarP(&spicyMode, "spicy", "s", false, "Enable spicy mode")
 	cmd.Flags().BoolVarP(&haloMode, "halo", "H", false, "Enable halo mode")
 	cmd.Flags().BoolVarP(&lizardMode, "lizard", "l", false, "Enable lizard mode (escalating intensity)")
+	cmd.Flags().BoolVarP(&ouchMode, "ouch", "o", false, "Ouch mode: only plays ouchh.mp3")
+	cmd.Flags().BoolVarP(&waydMode, "wayd", "w", false, "WAYD mode: only plays what-are-you-doing.mp3")
+	cmd.Flags().BoolVarP(&comboMode, "combo", "C", false, "Combo mode: cycles Ouch and WYD (2:1 ratio)")
 	cmd.Flags().StringVarP(&customPath, "custom", "c", "", "Path to custom MP3 audio directory")
 	cmd.Flags().BoolVar(&fastMode, "fast", false, "Enable faster detection tuning (shorter cooldown, higher sensitivity)")
 	cmd.Flags().StringSliceVar(&customFiles, "custom-files", nil, "Comma-separated list of custom MP3 files")
@@ -278,7 +299,7 @@ func run(ctx context.Context, tuning runtimeTuning) error {
 	}
 
 	modeCount := 0
-	if sexyMode {
+	if spicyMode {
 		modeCount++
 	}
 	if haloMode {
@@ -287,11 +308,20 @@ func run(ctx context.Context, tuning runtimeTuning) error {
 	if lizardMode {
 		modeCount++
 	}
+	if ouchMode {
+		modeCount++
+	}
+	if waydMode {
+		modeCount++
+	}
+	if comboMode {
+		modeCount++
+	}
 	if customPath != "" || len(customFiles) > 0 {
 		modeCount++
 	}
 	if modeCount > 1 {
-		return fmt.Errorf("--sexy, --halo, --lizard, and --custom/--custom-files are mutually exclusive; pick one")
+		return fmt.Errorf("--spicy, --halo, --lizard, and --custom/--custom-files are mutually exclusive; pick one")
 	}
 
 	if tuning.minAmplitude < 0 || tuning.minAmplitude > 1 {
@@ -316,12 +346,18 @@ func run(ctx context.Context, tuning runtimeTuning) error {
 		pack = &soundPack{name: "custom", mode: modeRandom, custom: true, files: customFiles}
 	case customPath != "":
 		pack = &soundPack{name: "custom", dir: customPath, mode: modeRandom, custom: true}
-	case sexyMode:
-		pack = &soundPack{name: "sexy", fs: sexyAudio, dir: "audio/sexy", mode: modeEscalation}
+	case spicyMode:
+		pack = &soundPack{name: "spicy", fs: spicyAudio, dir: "audio/spicy", mode: modeEscalation}
 	case haloMode:
 		pack = &soundPack{name: "halo", fs: haloAudio, dir: "audio/halo", mode: modeRandom}
 	case lizardMode:
 		pack = &soundPack{name: "lizard", fs: lizardAudio, dir: "audio/lizard", mode: modeEscalation}
+	case ouchMode:
+		pack = &soundPack{name: "ouch", fs: painAudio, dir: "audio/pain", mode: modeRandom, files: []string{"audio/pain/ouchh.mp3"}}
+	case waydMode:
+		pack = &soundPack{name: "wayd", fs: painAudio, dir: "audio/pain", mode: modeRandom, files: []string{"audio/pain/what-are-you-doing.mp3"}}
+	case comboMode:
+		pack = &soundPack{name: "combo", fs: painAudio, dir: "audio/pain", mode: modeCombo, files: []string{"audio/pain/ouchh.mp3", "audio/pain/what-are-you-doing.mp3"}}
 	default:
 		pack = &soundPack{name: "pain", fs: painAudio, dir: "audio/pain", mode: modeRandom}
 	}
@@ -535,16 +571,19 @@ func playAudio(pack *soundPack, path string, amplitude float64, speakerInit *boo
 
 	speakerMu.Lock()
 	if !*speakerInit {
-		speaker.Init(format.SampleRate, format.SampleRate.N(time.Second/10))
+		speaker.Init(speakerSampleRate, speakerSampleRate.N(time.Second/10))
 		*speakerInit = true
 	}
 	speakerMu.Unlock()
 
+	// Resample the actual audio format to the fixed speaker rate
+	source := beep.Resample(4, format.SampleRate, speakerSampleRate, streamer)
+
 	// Optionally scale volume based on slap amplitude
-	var source beep.Streamer = streamer
+	var volumeSource beep.Streamer = source
 	if volumeScaling {
-		source = &effects.Volume{
-			Streamer: streamer,
+		volumeSource = &effects.Volume{
+			Streamer: source,
 			Base:     2,
 			Volume:   amplitudeToVolume(amplitude),
 			Silent:   false,
@@ -554,13 +593,14 @@ func playAudio(pack *soundPack, path string, amplitude float64, speakerInit *boo
 	// Apply speed change via resampling trick:
 	// Claiming the audio is at rate*speed and resampling back to rate
 	// makes the speaker consume samples faster/slower.
+	var finalSource beep.Streamer = volumeSource
 	if speedRatio != 1.0 && speedRatio > 0 {
-		fakeRate := beep.SampleRate(int(float64(format.SampleRate) * speedRatio))
-		source = beep.Resample(4, fakeRate, format.SampleRate, source)
+		fakeRate := beep.SampleRate(int(float64(speakerSampleRate) * speedRatio))
+		finalSource = beep.Resample(4, fakeRate, speakerSampleRate, volumeSource)
 	}
 
 	done := make(chan bool)
-	speaker.Play(beep.Seq(source, beep.Callback(func() {
+	speaker.Play(beep.Seq(finalSource, beep.Callback(func() {
 		done <- true
 	})))
 	<-done

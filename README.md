@@ -70,7 +70,7 @@ On first open, you'll see a **one-time setup** screen. Click **Install Helper**,
 
 | Control | What it does |
 |---------|-------------|
-| **Mode** | Switch between Pain, Sexy, Halo, or Custom sounds |
+| **Mode** | Switch between Pain, Spicy, Halo, or Custom sounds |
 | **Custom** | Browse to any folder of MP3s — your own sounds |
 | **Sensitivity** | How hard you need to hit (lower = more sensitive) |
 | **Cooldown** | Minimum time between responses |
@@ -85,7 +85,7 @@ On first open, you'll see a **one-time setup** screen. Click **Install Helper**,
 | Mode | Behavior |
 |------|----------|
 | **Pain** | Random "ow!" from 11 embedded clips |
-| **Sexy** | 60 levels of escalation — slap more, sounds escalate |
+| **Spicy** | 60 levels of escalation — slap more, sounds escalate |
 | **Halo** | Random Halo death sounds |
 | **Custom** | Your own MP3 files from any folder |
 
@@ -103,7 +103,7 @@ The app bundles a CLI tool. After installing the helper, you can use it directly
 
 ```bash
 sudo spank                         # Pain mode (default)
-sudo spank --sexy                  # Escalating responses
+sudo spank --spicy                 # Escalating responses
 sudo spank --halo                  # Halo death sounds
 sudo spank --custom ~/my-sounds    # Your own MP3 folder
 sudo spank --fast                  # Faster detection
@@ -170,7 +170,7 @@ spank/
 ├── stdin_test.go            # Unit tests for stdio IPC
 ├── audio/
 │   ├── pain/                # "Ow!" sounds (11 MP3s)
-│   ├── sexy/                # Escalating sounds (60 MP3s)
+│   ├── spicy/               # Escalating sounds (60 MP3s)
 │   └── halo/                # Halo death sounds (9 MP3s)
 ├── SpankApp/
 │   ├── Sources/

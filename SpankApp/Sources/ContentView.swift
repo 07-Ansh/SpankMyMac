@@ -131,6 +131,25 @@ struct ContentView: View {
                 }
             }
 
+            // Show sub-options when Pain is selected
+            if manager.mode == .pain {
+                HStack(spacing: 8) {
+                    Image(systemName: "shuffle")
+                        .foregroundColor(.secondary)
+                        .font(.system(size: 12))
+                    Text("Ouch & What are you doing?")
+                        .font(.system(size: 11, weight: .medium))
+                    Spacer()
+                    Toggle("", isOn: $manager.comboOnly)
+                        .toggleStyle(.switch)
+                        .controlSize(.mini)
+                }
+                .padding(.horizontal, 10).padding(.vertical, 6)
+                .background(RoundedRectangle(cornerRadius: 8)
+                    .fill(Color.secondary.opacity(0.08)))
+                .disabled(manager.isRunning)
+            }
+
             // Show folder picker when Custom is selected
             if manager.mode == .custom {
                 HStack(spacing: 8) {
